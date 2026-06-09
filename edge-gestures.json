@@ -10,11 +10,14 @@
     "topCornerHeight": 0.22
   },
   "edgeGesture": {
-    "activationDistance": 0.02,
+    "activationDistance": 0.03,
+    "verticalDominance": 1.35,
+    "horizontalCancelDistance": 0.025,
     "lateralTolerance": 0.04,
     "deadZone": 0.0005,
     "brightnessSensitivity": 100.0,
-    "volumeSensitivity": 1.0,
+    "brightnessStepPercent": 2.0,
+    "volumeSensitivity": 0.5,
     "leftDirection": 1,
     "rightDirection": 1,
     "brightnessThrottleMs": 50

@@ -91,6 +91,50 @@ void TestEdgeActivation() {
     Require(sink.Count("edge-end:brightness") == 1, "brightness did not end");
 }
 
+void TestEdgeIntentThreshold() {
+    FakeSink leftSink;
+    GestureEngine leftEngine(Config{}, leftSink);
+    leftEngine.OnFrame(Frame(0, {{1, 0.02, 0.60, true}}));
+    leftEngine.OnFrame(Frame(20, {{1, 0.02, 0.575, true}}));
+    Require(
+        leftSink.adjustments.empty(),
+        "left edge activated below the intent threshold");
+    leftEngine.OnFrame(Frame(40, {{1, 0.02, 0.565, true}}));
+    Require(
+        leftSink.adjustments.size() == 1,
+        "left edge did not activate after the intent threshold");
+    Require(
+        std::abs(leftSink.adjustments.front() - 3.5) < 0.001,
+        "left edge did not preserve movement from initial contact");
+
+    FakeSink rightSink;
+    GestureEngine rightEngine(Config{}, rightSink);
+    rightEngine.OnFrame(Frame(0, {{1, 0.98, 0.60, true}}));
+    rightEngine.OnFrame(Frame(20, {{1, 0.98, 0.575, true}}));
+    Require(
+        rightSink.adjustments.empty(),
+        "right edge activated below the intent threshold");
+    rightEngine.OnFrame(Frame(40, {{1, 0.98, 0.565, true}}));
+    Require(
+        rightSink.Count("edge-begin:volume") == 1,
+        "right edge did not activate after the intent threshold");
+    Require(
+        std::abs(rightSink.adjustments.front() - 0.0175) < 0.0001,
+        "right edge did not apply the reduced volume sensitivity");
+}
+
+void TestHorizontalPalmMotionCancels() {
+    FakeSink sink;
+    GestureEngine engine(Config{}, sink);
+    engine.OnFrame(Frame(0, {{1, 0.02, 0.60, true}}));
+    engine.OnFrame(Frame(20, {{1, 0.05, 0.59, true}}));
+    engine.OnFrame(Frame(40, {{1, 0.05, 0.52, true}}));
+    Require(
+        sink.Count("suppress-cancel") == 1,
+        "horizontal edge motion was not cancelled");
+    Require(sink.adjustments.empty(), "cancelled palm motion adjusted an action");
+}
+
 void TestRegionDoesNotSwitch() {
     FakeSink sink;
     GestureEngine engine(Config{}, sink);
@@ -152,6 +196,8 @@ int RunSelfTests() {
     } tests[] = {
         {"short edge replay", TestShortEdgeReplays},
         {"edge activation", TestEdgeActivation},
+        {"edge intent threshold", TestEdgeIntentThreshold},
+        {"horizontal palm rejection", TestHorizontalPalmMotionCancels},
         {"region lock", TestRegionDoesNotSwitch},
         {"corner double tap", TestCornerDoubleTap},
         {"expanded corner region", TestExpandedCornerRegion},

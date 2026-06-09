@@ -306,8 +306,10 @@ bool RunBrightnessTest(int brightness) {
 
 class BrightnessWorker {
 public:
-    explicit BrightnessWorker(std::uint32_t throttleMs)
-        : throttleMs_(throttleMs), thread_(&BrightnessWorker::Run, this) {}
+    BrightnessWorker(std::uint32_t throttleMs, double stepPercent)
+        : stepPercent_(stepPercent),
+          throttleMs_(throttleMs),
+          thread_(&BrightnessWorker::Run, this) {}
 
     ~BrightnessWorker() {
         {
@@ -321,6 +323,12 @@ public:
     void SetThrottle(std::uint32_t value) {
         std::lock_guard lock(mutex_);
         throttleMs_ = value;
+    }
+
+    void SetStepPercent(double value) {
+        std::lock_guard lock(mutex_);
+        stepPercent_ = value;
+        pendingDelta_ = 0.0;
     }
 
     void Begin() {
@@ -359,7 +367,7 @@ private:
         while (!stop_) {
             condition_.wait(lock, [this] {
                 return stop_ || beginRequested_ || endRequested_ ||
-                       std::abs(pendingDelta_) >= 0.001;
+                       std::abs(pendingDelta_) >= stepPercent_;
             });
             if (stop_) break;
 
@@ -381,7 +389,7 @@ private:
                 nextWrite = std::chrono::steady_clock::now();
             }
 
-            if (active_ && std::abs(pendingDelta_) >= 0.001) {
+            if (active_ && std::abs(pendingDelta_) >= stepPercent_) {
                 const auto now = std::chrono::steady_clock::now();
                 if (now < nextWrite) {
                     condition_.wait_until(lock, nextWrite, [this] {
@@ -389,13 +397,21 @@ private:
                     });
                     continue;
                 }
-                const double delta = pendingDelta_;
-                pendingDelta_ = 0.0;
+                const int requestedSteps =
+                    static_cast<int>(pendingDelta_ / stepPercent_);
+                const int steps = std::clamp(requestedSteps, -8, 8);
+                const double consumedDelta = steps * stepPercent_;
+                pendingDelta_ -= consumedDelta;
                 const int target = std::clamp(
-                    static_cast<int>(std::lround(currentBrightness_ + delta)),
+                    static_cast<int>(
+                        std::lround(currentBrightness_ + consumedDelta)),
                     0,
                     100);
                 const std::uint32_t throttle = throttleMs_;
+                if (target == currentBrightness_) {
+                    pendingDelta_ = 0.0;
+                    continue;
+                }
                 lock.unlock();
                 const bool written = WriteBrightnessValue(target);
                 lock.lock();
@@ -408,9 +424,10 @@ private:
                     std::chrono::milliseconds(throttle);
             }
 
-            if (endRequested_ && std::abs(pendingDelta_) < 0.001) {
+            if (endRequested_ && std::abs(pendingDelta_) < stepPercent_) {
                 endRequested_ = false;
                 active_ = false;
+                pendingDelta_ = 0.0;
             }
         }
         lock.unlock();
@@ -425,6 +442,7 @@ private:
     bool active_ = false;
     double pendingDelta_ = 0.0;
     int currentBrightness_ = 0;
+    double stepPercent_ = 2.0;
     std::uint32_t throttleMs_ = 50;
     std::thread thread_;
 };
@@ -435,7 +453,8 @@ ActionDispatcher::ActionDispatcher(
     : suppressor_(suppressor),
       config_(config),
       brightness_(std::make_unique<BrightnessWorker>(
-          config.edge.brightnessThrottleMs)) {}
+          config.edge.brightnessThrottleMs,
+          config.edge.brightnessStepPercent)) {}
 
 ActionDispatcher::~ActionDispatcher() {
     EmergencyRelease();
@@ -445,6 +464,7 @@ ActionDispatcher::~ActionDispatcher() {
 void ActionDispatcher::SetConfig(const Config& config) {
     config_ = config;
     brightness_->SetThrottle(config.edge.brightnessThrottleMs);
+    brightness_->SetStepPercent(config.edge.brightnessStepPercent);
 }
 
 void ActionDispatcher::BeginSuppression() {

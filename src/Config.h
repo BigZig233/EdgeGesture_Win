@@ -18,11 +18,14 @@ struct RegionConfig {
 };
 
 struct EdgeGestureConfig {
-    double activationDistance = 0.02;
+    double activationDistance = 0.03;
+    double verticalDominance = 1.35;
+    double horizontalCancelDistance = 0.025;
     double lateralTolerance = 0.04;
     double deadZone = 0.0005;
     double brightnessSensitivity = 100.0;
-    double volumeSensitivity = 1.0;
+    double brightnessStepPercent = 2.0;
+    double volumeSensitivity = 0.5;
     int leftDirection = 1;
     int rightDirection = 1;
     std::uint32_t brightnessThrottleMs = 50;

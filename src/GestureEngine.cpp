@@ -187,13 +187,18 @@ void GestureEngine::ContinueSingle(
     }
 
     if (mode_ == Mode::EdgeCandidate) {
-        if (std::abs(totalDx) > config_.edge.lateralTolerance &&
-            std::abs(totalDx) > std::abs(totalDy)) {
+        const double absDx = std::abs(totalDx);
+        const double absDy = std::abs(totalDy);
+        const bool horizontalIntent =
+            absDx >= config_.edge.horizontalCancelDistance && absDx > absDy;
+        if (horizontalIntent ||
+            (absDx > config_.edge.lateralTolerance && absDx > absDy)) {
             sink_.CancelSuppression();
             mode_ = Mode::Idle;
             return;
         }
-        if (std::abs(totalDy) >= config_.edge.activationDistance) {
+        if (absDy >= config_.edge.activationDistance &&
+            absDy >= absDx * config_.edge.verticalDominance) {
             mode_ = Mode::EdgeActive;
             sink_.ConfirmSuppression();
             sink_.BeginEdgeAction(activeAction_);

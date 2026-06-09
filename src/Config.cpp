@@ -113,12 +113,33 @@ Config LoadConfig(const std::filesystem::path& path) {
     if (const Object* edge = ChildObject(object, "edgeGesture")) {
         config.edge.activationDistance =
             ReadNumber(*edge, "activationDistance", config.edge.activationDistance, 0.001, 0.30);
+        config.edge.verticalDominance =
+            ReadNumber(
+                *edge,
+                "verticalDominance",
+                config.edge.verticalDominance,
+                1.0,
+                5.0);
+        config.edge.horizontalCancelDistance =
+            ReadNumber(
+                *edge,
+                "horizontalCancelDistance",
+                config.edge.horizontalCancelDistance,
+                0.001,
+                0.30);
         config.edge.lateralTolerance =
             ReadNumber(*edge, "lateralTolerance", config.edge.lateralTolerance, 0.001, 0.50);
         config.edge.deadZone =
             ReadNumber(*edge, "deadZone", config.edge.deadZone, 0.0, 0.05);
         config.edge.brightnessSensitivity =
             ReadNumber(*edge, "brightnessSensitivity", config.edge.brightnessSensitivity, 1.0, 500.0);
+        config.edge.brightnessStepPercent =
+            ReadNumber(
+                *edge,
+                "brightnessStepPercent",
+                config.edge.brightnessStepPercent,
+                1.0,
+                20.0);
         config.edge.volumeSensitivity =
             ReadNumber(*edge, "volumeSensitivity", config.edge.volumeSensitivity, 0.1, 10.0);
         config.edge.leftDirection =

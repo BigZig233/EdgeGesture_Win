@@ -16,6 +16,8 @@ Windows 11 精密触控板自定义手势后台程序。
 
 音量变化由 Windows 原生 `VK_VOLUME_UP`/`VK_VOLUME_DOWN` 媒体键处理，因此会显示系统自己的音量浮层。项目不创建自绘音量窗口。
 
+左右边缘都使用防误触启动条件：默认累计纵向移动 3%，且纵向位移明显大于横向位移后才确认。确认时会补算从首次落点开始的全部位移，因此阈值不会造成滑动丢行程。
+
 区域只根据一组触控开始时的落点确定，移动过程中不会从普通区域切换到边缘或角区。角区优先于边缘区。
 
 ## 系统要求
@@ -88,11 +90,14 @@ bin\Release\edge-gestures.json
 
 | 参数 | 默认值 | 说明 |
 | --- | ---: | --- |
-| `activationDistance` | `0.02` | 累计纵向移动 2% 后确认手势 |
+| `activationDistance` | `0.03` | 累计纵向移动 3% 后确认手势 |
+| `verticalDominance` | `1.35` | 确认前，纵向位移至少为横向位移的 1.35 倍 |
+| `horizontalCancelDistance` | `0.025` | 横向滑入超过 2.5% 且以横向为主时取消候选 |
 | `lateralTolerance` | `0.04` | 候选阶段允许的横向偏移 |
 | `deadZone` | `0.0005` | 忽略极小的纵向抖动 |
 | `brightnessSensitivity` | `100.0` | 滑过完整触控板高度对应的亮度变化量 |
-| `volumeSensitivity` | `1.0` | 滑过完整触控板高度对应的音量变化倍率；内部按约 2% 累计为系统音量键 |
+| `brightnessStepPercent` | `2.0` | 每累计 2 个亮度百分点执行一次相对增亮/变暗 |
+| `volumeSensitivity` | `0.5` | 滑过完整触控板高度对应 50% 音量变化；内部按约 2% 累计为系统音量键 |
 | `leftDirection` | `1` | `1` 表示向上增加，`-1` 表示反向 |
 | `rightDirection` | `1` | `1` 表示向上增加，`-1` 表示反向 |
 | `brightnessThrottleMs` | `50` | WMI 亮度写入最小间隔 |
@@ -190,13 +195,14 @@ bin\Release\edge-gestures.json
 - 使用 `WH_MOUSE_LL` 在候选阶段暂时阻止鼠标事件。
 - 候选失败时回放缓存按钮事件，确认后丢弃原生事件。
 - 所有注入事件携带专用 `dwExtraInfo` 标记，避免被自身重复拦截。
-- 亮度通过 `WmiMonitorBrightnessMethods::WmiSetBrightness` 调节。
+- 亮度按相对步长累计，通过 Windows `WmiMonitorBrightnessMethods::WmiSetBrightness` 写入内置屏幕。
 - 音量通过 `SendInput` 注入 `VK_VOLUME_UP`/`VK_VOLUME_DOWN`，由 Windows 调节并显示原生浮层。
 
 ## 已知限制
 
 - 仅针对 Windows 11 和 Precision Touchpad 验证。
 - 亮度控制通常只适用于内置显示屏，不控制普通外接显示器。
+- Windows 没有公开的 `VK_BRIGHTNESS_UP`/`VK_BRIGHTNESS_DOWN`。实体 Fn 亮度键使用 HID Consumer Control 用法，`SendInput` 不能可靠模拟，因此亮度手势不保证显示与实体 Fn 键相同的 OEM/System OSD。
 - 首版没有 GUI、托盘菜单和开机自启管理。
 - `WH_MOUSE_LL` 无法区分触控板生成的鼠标事件和外接鼠标事件。手势候选的短暂时间窗内，外接鼠标事件也可能被延迟或丢弃。
 - Windows 原生三指 Shell 手势必须由用户手动关闭。
