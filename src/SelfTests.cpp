@@ -17,6 +17,7 @@ public:
     void BeginSuppression() override { events.push_back("suppress-begin"); }
     void ConfirmSuppression() override { events.push_back("suppress-confirm"); }
     void CancelSuppression() override { events.push_back("suppress-cancel"); }
+    void DiscardSuppression() override { events.push_back("suppress-discard"); }
     void EndSuppression() override { events.push_back("suppress-end"); }
     void BeginEdgeAction(ActionType action) override {
         events.push_back(std::string("edge-begin:") + ToString(action));
@@ -151,8 +152,29 @@ void TestCornerDoubleTap() {
     engine.OnFrame(Frame(40, {}));
     engine.OnFrame(Frame(180, {{2, 0.02, 0.02, true}}));
     engine.OnFrame(Frame(220, {}));
-    Require(sink.Count("suppress-cancel") == 1, "first corner tap was not replayed");
+    Require(sink.Count("suppress-discard") == 2, "corner taps were not discarded");
+    Require(sink.Count("suppress-cancel") == 0, "a corner click was replayed");
+    Require(sink.Count("suppress-end") == 0, "corner suppression used delayed release");
     Require(sink.Count("trigger:ctrl-f12") == 1, "corner double tap did not trigger");
+}
+
+void TestCornerSingleTapIsDiscarded() {
+    FakeSink sink;
+    GestureEngine engine(Config{}, sink);
+    engine.OnFrame(Frame(0, {{1, 0.98, 0.02, true}}));
+    engine.OnFrame(Frame(40, {}));
+    Require(sink.Count("suppress-discard") == 1, "corner single tap was not discarded");
+    Require(sink.Count("suppress-cancel") == 0, "corner single tap was replayed");
+    Require(sink.Count("trigger:edge-ctrl-w") == 0, "corner single tap triggered an action");
+}
+
+void TestCornerMovementIsDiscarded() {
+    FakeSink sink;
+    GestureEngine engine(Config{}, sink);
+    engine.OnFrame(Frame(0, {{1, 0.98, 0.02, true}}));
+    engine.OnFrame(Frame(20, {{1, 0.90, 0.12, true}}));
+    Require(sink.Count("suppress-discard") == 1, "corner movement was not discarded");
+    Require(sink.Count("suppress-cancel") == 0, "corner movement replayed a click");
 }
 
 void TestExpandedCornerRegion() {
@@ -200,6 +222,8 @@ int RunSelfTests() {
         {"horizontal palm rejection", TestHorizontalPalmMotionCancels},
         {"region lock", TestRegionDoesNotSwitch},
         {"corner double tap", TestCornerDoubleTap},
+        {"corner single tap discard", TestCornerSingleTapIsDiscarded},
+        {"corner movement discard", TestCornerMovementIsDiscarded},
         {"expanded corner region", TestExpandedCornerRegion},
         {"three-finger drag", TestThreeFingerDrag},
     };

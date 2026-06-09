@@ -17,6 +17,7 @@ public:
     virtual void BeginSuppression() = 0;
     virtual void ConfirmSuppression() = 0;
     virtual void CancelSuppression() = 0;
+    virtual void DiscardSuppression() = 0;
     virtual void EndSuppression() = 0;
 
     virtual void BeginEdgeAction(ActionType action) = 0;

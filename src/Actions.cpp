@@ -479,6 +479,10 @@ void ActionDispatcher::CancelSuppression() {
     suppressor_.CancelAndReplay();
 }
 
+void ActionDispatcher::DiscardSuppression() {
+    suppressor_.Discard();
+}
+
 void ActionDispatcher::EndSuppression() {
     suppressor_.End();
 }

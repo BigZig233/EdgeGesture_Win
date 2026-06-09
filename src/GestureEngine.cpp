@@ -85,8 +85,10 @@ void GestureEngine::OnFrame(const TouchFrame& frame) {
         }
         if (mode_ != Mode::ThreeCandidate && mode_ != Mode::ThreeDragging) {
             if (threeBlockedUntilRelease_) return;
-            if (mode_ == Mode::EdgeCandidate || mode_ == Mode::CornerCandidate) {
+            if (mode_ == Mode::EdgeCandidate) {
                 sink_.CancelSuppression();
+            } else if (mode_ == Mode::CornerCandidate) {
+                sink_.DiscardSuppression();
             } else if (mode_ == Mode::EdgeActive) {
                 sink_.EndEdgeAction(activeAction_);
                 sink_.EndSuppression();
@@ -120,9 +122,12 @@ void GestureEngine::OnFrame(const TouchFrame& frame) {
          mode_ == Mode::CornerCandidate)) {
         ContinueSingle(frame.contacts.front(), frame.timestampMs);
     } else if (frame.contacts.size() != 1) {
-        if (mode_ == Mode::EdgeCandidate || mode_ == Mode::CornerCandidate) {
+        if (mode_ == Mode::EdgeCandidate) {
             sink_.CancelSuppression();
-            if (mode_ == Mode::CornerCandidate) lastTap_.valid = false;
+            mode_ = Mode::Idle;
+        } else if (mode_ == Mode::CornerCandidate) {
+            sink_.DiscardSuppression();
+            lastTap_.valid = false;
             mode_ = Mode::Idle;
         } else if (mode_ == Mode::EdgeActive) {
             sink_.EndEdgeAction(activeAction_);
@@ -165,6 +170,8 @@ void GestureEngine::ContinueSingle(
         if (mode_ == Mode::EdgeActive) {
             sink_.EndEdgeAction(activeAction_);
             sink_.EndSuppression();
+        } else if (mode_ == Mode::CornerCandidate) {
+            sink_.DiscardSuppression();
         } else {
             sink_.CancelSuppression();
         }
@@ -178,7 +185,7 @@ void GestureEngine::ContinueSingle(
 
     if (mode_ == Mode::CornerCandidate) {
         if (Distance(startPoint_, current) / std::sqrt(2.0) > config_.doubleTap.maxMove) {
-            sink_.CancelSuppression();
+            sink_.DiscardSuppression();
             lastTap_.valid = false;
             mode_ = Mode::Idle;
         }
@@ -247,10 +254,10 @@ void GestureEngine::FinishSingle(std::uint64_t nowMs) {
         if (isDoubleTap) {
             sink_.ConfirmSuppression();
             sink_.TriggerAction(activeAction_);
-            sink_.EndSuppression();
+            sink_.DiscardSuppression();
             lastTap_.valid = false;
         } else {
-            sink_.CancelSuppression();
+            sink_.DiscardSuppression();
             if (isTap) {
                 lastTap_ = {sequenceRegion_, nowMs, true};
             }
@@ -366,8 +373,10 @@ void GestureEngine::Reset() {
     if (mode_ == Mode::EdgeActive) {
         sink_.EndEdgeAction(activeAction_);
         sink_.EndSuppression();
-    } else if (mode_ == Mode::EdgeCandidate || mode_ == Mode::CornerCandidate) {
+    } else if (mode_ == Mode::EdgeCandidate) {
         sink_.CancelSuppression();
+    } else if (mode_ == Mode::CornerCandidate) {
+        sink_.DiscardSuppression();
     } else if (mode_ == Mode::ThreeDragging) {
         sink_.EndDrag();
         sink_.EndSuppression();

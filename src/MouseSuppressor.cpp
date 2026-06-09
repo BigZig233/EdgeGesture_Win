@@ -80,6 +80,13 @@ void MouseSuppressor::CancelAndReplay() {
     }
 }
 
+void MouseSuppressor::Discard() {
+    std::lock_guard lock(mutex_);
+    state_.store(State::Disabled, std::memory_order_release);
+    releaseAfterMs_.store(0, std::memory_order_release);
+    buffered_.clear();
+}
+
 void MouseSuppressor::End() {
     std::lock_guard lock(mutex_);
     buffered_.clear();

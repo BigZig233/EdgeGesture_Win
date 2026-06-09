@@ -26,6 +26,7 @@ public:
     void BeginSuppression() override;
     void ConfirmSuppression() override;
     void CancelSuppression() override;
+    void DiscardSuppression() override;
     void EndSuppression() override;
     void BeginEdgeAction(ActionType action) override;
     void AdjustEdgeAction(ActionType action, double amount) override;

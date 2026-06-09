@@ -19,6 +19,7 @@ public:
     void BeginCandidate();
     void Confirm();
     void CancelAndReplay();
+    void Discard();
     void End();
     void ForceEnd();
     void Tick(std::uint64_t nowMs);
