@@ -2,7 +2,7 @@
 
 Windows 11 精密触控板自定义手势后台程序。
 
-项目使用原生 C++、Win32、HID Raw Input 实现，不依赖 .NET，不安装触控板过滤驱动，也不需要管理员权限。程序启动后创建隐藏消息窗口并常驻后台，通过 JSON 文件配置手势。
+项目使用原生 C++、Win32、HID Raw Input 实现，不依赖 .NET，不安装触控板过滤驱动，也不需要管理员权限。程序启动后创建隐藏消息窗口并常驻后台，通过支持注释的 JSONC 风格文件配置手势。
 
 ## 当前功能
 
@@ -63,6 +63,8 @@ Stop-Process -Name EdgeGestureCore
 ## 配置
 
 程序默认读取与 EXE 同目录的 `edge-gestures.json`。修改文件后约两秒自动重载，无需重启。
+
+配置文件支持 `// 单行注释` 和 `/* 块注释 */`。扩展名仍保留为 `.json`，但严格 JSON 工具可能会提示注释不符合标准。
 
 开发目录中的 [edge-gestures.json](edge-gestures.json) 是配置模板，执行构建时会复制到 `bin\Release`。运行 Release 版本时，应修改：
 

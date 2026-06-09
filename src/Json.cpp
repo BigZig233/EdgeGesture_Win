@@ -13,9 +13,9 @@ public:
     explicit Parser(const std::string& text) : text_(text) {}
 
     Value ParseDocument() {
-        SkipWhitespace();
+        SkipWhitespaceAndComments();
         Value value = ParseValue();
-        SkipWhitespace();
+        SkipWhitespaceAndComments();
         if (position_ != text_.size()) {
             Fail("unexpected trailing content");
         }
@@ -39,19 +39,19 @@ private:
     Value ParseObject() {
         Consume('{');
         Value::Object object;
-        SkipWhitespace();
+        SkipWhitespaceAndComments();
         if (TryConsume('}')) return Value(std::move(object));
         for (;;) {
-            SkipWhitespace();
+            SkipWhitespaceAndComments();
             if (position_ >= text_.size() || text_[position_] != '"') {
                 Fail("expected an object key");
             }
             std::string key = ParseString();
-            SkipWhitespace();
+            SkipWhitespaceAndComments();
             Consume(':');
-            SkipWhitespace();
+            SkipWhitespaceAndComments();
             object.insert_or_assign(std::move(key), ParseValue());
-            SkipWhitespace();
+            SkipWhitespaceAndComments();
             if (TryConsume('}')) break;
             Consume(',');
         }
@@ -61,12 +61,12 @@ private:
     Value ParseArray() {
         Consume('[');
         Value::Array array;
-        SkipWhitespace();
+        SkipWhitespaceAndComments();
         if (TryConsume(']')) return Value(std::move(array));
         for (;;) {
-            SkipWhitespace();
+            SkipWhitespaceAndComments();
             array.push_back(ParseValue());
-            SkipWhitespace();
+            SkipWhitespaceAndComments();
             if (TryConsume(']')) break;
             Consume(',');
         }
@@ -182,10 +182,36 @@ private:
         return false;
     }
 
-    void SkipWhitespace() {
-        while (position_ < text_.size() &&
-               std::isspace(static_cast<unsigned char>(text_[position_]))) {
-            ++position_;
+    void SkipWhitespaceAndComments() {
+        for (;;) {
+            while (position_ < text_.size() &&
+                   std::isspace(static_cast<unsigned char>(text_[position_]))) {
+                ++position_;
+            }
+            if (position_ + 1 >= text_.size() || text_[position_] != '/') return;
+
+            if (text_[position_ + 1] == '/') {
+                position_ += 2;
+                while (position_ < text_.size() &&
+                       text_[position_] != '\n' &&
+                       text_[position_] != '\r') {
+                    ++position_;
+                }
+                continue;
+            }
+            if (text_[position_ + 1] == '*') {
+                position_ += 2;
+                while (position_ + 1 < text_.size() &&
+                       !(text_[position_] == '*' && text_[position_ + 1] == '/')) {
+                    ++position_;
+                }
+                if (position_ + 1 >= text_.size()) {
+                    Fail("unterminated block comment");
+                }
+                position_ += 2;
+                continue;
+            }
+            return;
         }
     }
 

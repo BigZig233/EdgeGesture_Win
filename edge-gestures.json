@@ -1,43 +1,84 @@
 {
+  // 是否输出详细 HID 触点与手势诊断日志。排查问题时可改为 true。
   "diagnostics": false,
+
+  // 触控板手势区域，所有尺寸均为触控板宽度或高度的比例。
   "regions": {
+    // 是否启用左边缘亮度手势。
     "leftEdgeEnabled": true,
+    // 是否启用右边缘音量手势。
     "rightEdgeEnabled": true,
+    // 是否启用左上角双击手势。该区域内的单击会被丢弃。
     "leftTopCornerEnabled": true,
+    // 是否启用右上角双击手势。该区域内的单击会被丢弃。
     "rightTopCornerEnabled": true,
+    // 左右边缘宽度，0.10 表示触控板宽度的 10%。
     "edgeWidth": 0.10,
+    // 每个上角区域宽度，0.20 表示触控板宽度的 20%。
     "topCornerWidth": 0.20,
+    // 上角区域高度，0.22 表示触控板高度的 22%。
     "topCornerHeight": 0.22
   },
+
+  // 左右边缘纵向滑动的识别与动作参数。
   "edgeGesture": {
+    // 累计纵向移动超过触控板高度的 3% 后才启动，防止掌缘误触。
     "activationDistance": 0.03,
+    // 启动前纵向位移至少为横向位移的 1.35 倍。
     "verticalDominance": 1.35,
+    // 横向滑入超过宽度的 2.5% 且以横向为主时取消候选。
     "horizontalCancelDistance": 0.025,
+    // 通用横向容忍距离，超过后且以横向为主时取消候选。
     "lateralTolerance": 0.04,
+    // 手势启动后忽略小于该值的纵向抖动。
     "deadZone": 0.0005,
+    // 滑过完整触控板高度时对应的亮度百分点变化量。
     "brightnessSensitivity": 100.0,
+    // 每累计 2 个亮度百分点执行一次系统亮度写入。
     "brightnessStepPercent": 2.0,
+    // 滑过完整触控板高度时对应 50% 音量变化。
     "volumeSensitivity": 0.5,
+    // 左边缘方向：1 表示向上增亮，-1 表示向上变暗。
     "leftDirection": 1,
+    // 右边缘方向：1 表示向上增大音量，-1 表示向上减小音量。
     "rightDirection": 1,
+    // 两次 WMI 亮度写入之间的最小间隔，单位毫秒。
     "brightnessThrottleMs": 50
   },
+
+  // 左右上角双击参数。上角区域内的单击不会作为普通点击回放。
   "doubleTap": {
+    // 两次点击之间允许的最大间隔，单位毫秒。
     "intervalMs": 350,
+    // 每次点击允许的最大移动距离，按触控板对角线归一化。
     "maxMove": 0.035
   },
+
+  // 三指拖动参数。使用前需关闭 Windows 原生三指轻扫。
   "threeFingerDrag": {
+    // 是否启用三指拖动。
     "enabled": true,
+    // 三指质心移动超过该距离后按下鼠标左键。
     "startThreshold": 0.012,
+    // 手指数短暂变化时等待释放的时间，单位毫秒。
     "releaseDelayMs": 40,
+    // 超过该时间未收到触点报告时强制释放，单位毫秒。
     "inputTimeoutMs": 120,
+    // 三指拖动的基础光标速度倍率。
     "speed": 1.0,
+    // 根据手指移动速度附加的加速度强度。
     "acceleration": 0.35
   },
+
+  // 手势区域到动作的映射。可选值见 README 的“动作映射”章节。
   "actions": {
+    // 左边缘：brightness、volume、none。
     "leftEdge": "brightness",
+    // 右边缘：brightness、volume、none。
     "rightEdge": "volume",
+    // 左上角双击：ctrl-f12 或 none。
     "leftTopCorner": "ctrl-f12",
+    // 右上角双击：edge-ctrl-w 或 none。
     "rightTopCorner": "edge-ctrl-w"
   }
 }

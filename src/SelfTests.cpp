@@ -1,6 +1,7 @@
 #include "SelfTests.h"
 
 #include "GestureEngine.h"
+#include "Json.h"
 #include "Logger.h"
 
 #include <cmath>
@@ -136,6 +137,24 @@ void TestHorizontalPalmMotionCancels() {
     Require(sink.adjustments.empty(), "cancelled palm motion adjusted an action");
 }
 
+void TestJsonComments() {
+    const json::Value value = json::Parse(
+        "{\n"
+        "  // line comment\n"
+        "  \"enabled\": true,\n"
+        "  /* block comment */\n"
+        "  \"url\": \"https://example.test/path\",\n"
+        "  \"amount\": 2.0 // trailing comment\n"
+        "}\n");
+    Require(value.IsObject(), "commented JSON did not produce an object");
+    const auto& object = value.AsObject();
+    Require(object.at("enabled").AsBool(), "line comment corrupted a value");
+    Require(
+        object.at("url").AsString() == "https://example.test/path",
+        "comment syntax was recognized inside a string");
+    Require(object.at("amount").AsNumber() == 2.0, "trailing comment corrupted a number");
+}
+
 void TestRegionDoesNotSwitch() {
     FakeSink sink;
     GestureEngine engine(Config{}, sink);
@@ -220,6 +239,7 @@ int RunSelfTests() {
         {"edge activation", TestEdgeActivation},
         {"edge intent threshold", TestEdgeIntentThreshold},
         {"horizontal palm rejection", TestHorizontalPalmMotionCancels},
+        {"JSON comments", TestJsonComments},
         {"region lock", TestRegionDoesNotSwitch},
         {"corner double tap", TestCornerDoubleTap},
         {"corner single tap discard", TestCornerSingleTapIsDiscarded},
