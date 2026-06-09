@@ -29,6 +29,7 @@ private:
         Disabled,
         Candidate,
         Confirmed,
+        ButtonGrace,
     };
 
     struct BufferedEvent {

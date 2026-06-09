@@ -247,10 +247,20 @@ void GestureEngine::FinishSingle(std::uint64_t nowMs) {
     } else if (mode_ == Mode::CornerCandidate) {
         const bool isTap =
             Distance(startPoint_, lastPoint_) / std::sqrt(2.0) <= config_.doubleTap.maxMove;
+        const std::uint64_t tapInterval =
+            lastTap_.valid && nowMs >= lastTap_.timestampMs
+                ? nowMs - lastTap_.timestampMs
+                : 0;
         const bool isDoubleTap =
             isTap && lastTap_.valid && lastTap_.region == sequenceRegion_ &&
             nowMs >= lastTap_.timestampMs &&
-            nowMs - lastTap_.timestampMs <= config_.doubleTap.intervalMs;
+            tapInterval <= config_.doubleTap.intervalMs;
+        Logger::Instance().Diagnostic(
+            std::string("corner tap region=") + ToString(sequenceRegion_) +
+            " tap=" + (isTap ? "true" : "false") +
+            " previous=" + (lastTap_.valid ? "true" : "false") +
+            " intervalMs=" + std::to_string(tapInterval) +
+            " double=" + (isDoubleTap ? "true" : "false"));
         if (isDoubleTap) {
             sink_.ConfirmSuppression();
             sink_.TriggerAction(activeAction_);

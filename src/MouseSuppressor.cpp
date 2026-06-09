@@ -9,6 +9,7 @@ namespace edge {
 
 MouseSuppressor* MouseSuppressor::instance_ = nullptr;
 constexpr std::uint64_t kConfirmedReleaseGraceMs = 80;
+constexpr std::uint64_t kCornerButtonGraceMs = 200;
 
 MouseSuppressor::~MouseSuppressor() {
     Uninstall();
@@ -82,9 +83,11 @@ void MouseSuppressor::CancelAndReplay() {
 
 void MouseSuppressor::Discard() {
     std::lock_guard lock(mutex_);
-    state_.store(State::Disabled, std::memory_order_release);
-    releaseAfterMs_.store(0, std::memory_order_release);
     buffered_.clear();
+    state_.store(State::ButtonGrace, std::memory_order_release);
+    releaseAfterMs_.store(
+        GetTickCount64() + kCornerButtonGraceMs,
+        std::memory_order_release);
 }
 
 void MouseSuppressor::End() {
@@ -142,7 +145,12 @@ LRESULT MouseSuppressor::HandleHook(int code, WPARAM wParam, LPARAM lParam) {
         return CallNextHookEx(hook_, code, wParam, lParam);
     }
 
-    if (wParam == WM_MOUSEMOVE) return 1;
+    if (wParam == WM_MOUSEMOVE) {
+        if (state == State::ButtonGrace) {
+            return CallNextHookEx(hook_, code, wParam, lParam);
+        }
+        return 1;
+    }
 
     BufferedEvent event;
     if (!TranslateMessage(wParam, data, event)) {
