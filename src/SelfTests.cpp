@@ -1,0 +1,178 @@
+#include "SelfTests.h"
+
+#include "GestureEngine.h"
+#include "Logger.h"
+
+#include <cmath>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+namespace edge {
+namespace {
+
+class FakeSink final : public IGestureSink {
+public:
+    void BeginSuppression() override { events.push_back("suppress-begin"); }
+    void ConfirmSuppression() override { events.push_back("suppress-confirm"); }
+    void CancelSuppression() override { events.push_back("suppress-cancel"); }
+    void EndSuppression() override { events.push_back("suppress-end"); }
+    void BeginEdgeAction(ActionType action) override {
+        events.push_back(std::string("edge-begin:") + ToString(action));
+    }
+    void AdjustEdgeAction(ActionType action, double amount) override {
+        events.push_back(std::string("edge-adjust:") + ToString(action));
+        adjustments.push_back(amount);
+    }
+    void EndEdgeAction(ActionType action) override {
+        events.push_back(std::string("edge-end:") + ToString(action));
+    }
+    void TriggerAction(ActionType action) override {
+        events.push_back(std::string("trigger:") + ToString(action));
+    }
+    void BeginDrag() override { events.push_back("drag-begin"); }
+    void MoveDrag(double x, double y) override {
+        events.push_back("drag-move");
+        dragX += x;
+        dragY += y;
+    }
+    void EndDrag() override { events.push_back("drag-end"); }
+
+    std::size_t Count(const std::string& value) const {
+        std::size_t result = 0;
+        for (const auto& event : events) {
+            if (event == value) ++result;
+        }
+        return result;
+    }
+
+    std::vector<std::string> events;
+    std::vector<double> adjustments;
+    double dragX = 0;
+    double dragY = 0;
+};
+
+TouchFrame Frame(std::uint64_t time, std::initializer_list<TouchContact> contacts) {
+    TouchFrame frame;
+    frame.deviceId = 1;
+    frame.timestampMs = time;
+    frame.contacts = contacts;
+    frame.reportedContactCount = static_cast<std::uint32_t>(frame.contacts.size());
+    return frame;
+}
+
+void Require(bool condition, const char* message) {
+    if (!condition) throw std::runtime_error(message);
+}
+
+void TestShortEdgeReplays() {
+    FakeSink sink;
+    GestureEngine engine(Config{}, sink);
+    engine.OnFrame(Frame(0, {{1, 0.02, 0.5, true}}));
+    engine.OnFrame(Frame(20, {{1, 0.02, 0.51, true}}));
+    engine.OnFrame(Frame(30, {}));
+    Require(sink.Count("suppress-begin") == 1, "edge candidate did not suppress");
+    Require(sink.Count("suppress-cancel") == 1, "short edge did not replay");
+    Require(sink.adjustments.empty(), "short edge adjusted an action");
+}
+
+void TestEdgeActivation() {
+    FakeSink sink;
+    GestureEngine engine(Config{}, sink);
+    engine.OnFrame(Frame(0, {{1, 0.02, 0.6, true}}));
+    engine.OnFrame(Frame(20, {{1, 0.02, 0.55, true}}));
+    engine.OnFrame(Frame(40, {{1, 0.02, 0.50, true}}));
+    engine.OnFrame(Frame(50, {}));
+    Require(sink.Count("suppress-confirm") == 1, "edge was not confirmed");
+    Require(sink.Count("edge-begin:brightness") == 1, "brightness did not begin");
+    Require(sink.adjustments.size() == 2, "edge deltas were not emitted");
+    Require(sink.adjustments.front() > 0, "upward edge motion should increase brightness");
+    Require(sink.Count("edge-end:brightness") == 1, "brightness did not end");
+}
+
+void TestRegionDoesNotSwitch() {
+    FakeSink sink;
+    GestureEngine engine(Config{}, sink);
+    engine.OnFrame(Frame(0, {{1, 0.5, 0.5, true}}));
+    engine.OnFrame(Frame(20, {{1, 0.02, 0.3, true}}));
+    engine.OnFrame(Frame(30, {}));
+    Require(sink.events.empty(), "an in-progress touch switched into an edge region");
+}
+
+void TestCornerDoubleTap() {
+    FakeSink sink;
+    GestureEngine engine(Config{}, sink);
+    engine.OnFrame(Frame(0, {{1, 0.02, 0.02, true}}));
+    engine.OnFrame(Frame(40, {}));
+    engine.OnFrame(Frame(180, {{2, 0.02, 0.02, true}}));
+    engine.OnFrame(Frame(220, {}));
+    Require(sink.Count("suppress-cancel") == 1, "first corner tap was not replayed");
+    Require(sink.Count("trigger:ctrl-f12") == 1, "corner double tap did not trigger");
+}
+
+void TestExpandedCornerRegion() {
+    FakeSink sink;
+    GestureEngine engine(Config{}, sink);
+    engine.OnFrame(Frame(0, {{1, 0.16, 0.18, true}}));
+    engine.OnFrame(Frame(40, {}));
+    engine.OnFrame(Frame(180, {{2, 0.16, 0.18, true}}));
+    engine.OnFrame(Frame(220, {}));
+    Require(
+        sink.Count("trigger:ctrl-f12") == 1,
+        "expanded corner region did not trigger");
+}
+
+void TestThreeFingerDrag() {
+    FakeSink sink;
+    GestureEngine engine(Config{}, sink);
+    engine.OnFrame(Frame(0, {
+        {1, 0.30, 0.30, true},
+        {2, 0.40, 0.30, true},
+        {3, 0.50, 0.30, true},
+    }));
+    engine.OnFrame(Frame(20, {
+        {1, 0.34, 0.32, true},
+        {2, 0.44, 0.32, true},
+        {3, 0.54, 0.32, true},
+    }));
+    engine.OnFrame(Frame(30, {}));
+    Require(sink.Count("drag-begin") == 1, "three-finger drag did not begin");
+    Require(sink.Count("drag-move") == 1, "three-finger drag did not move");
+    Require(sink.dragX > 0 && sink.dragY > 0, "three-finger drag moved in the wrong direction");
+    Require(sink.Count("drag-end") == 1, "three-finger drag did not release");
+}
+
+}  // namespace
+
+int RunSelfTests() {
+    const struct {
+        const char* name;
+        void (*test)();
+    } tests[] = {
+        {"short edge replay", TestShortEdgeReplays},
+        {"edge activation", TestEdgeActivation},
+        {"region lock", TestRegionDoesNotSwitch},
+        {"corner double tap", TestCornerDoubleTap},
+        {"expanded corner region", TestExpandedCornerRegion},
+        {"three-finger drag", TestThreeFingerDrag},
+    };
+
+    int failures = 0;
+    for (const auto& entry : tests) {
+        try {
+            entry.test();
+            std::cout << "PASS: " << entry.name << '\n';
+            Logger::Instance().Info(std::string("SELFTEST PASS: ") + entry.name);
+        } catch (const std::exception& error) {
+            ++failures;
+            std::cout << "FAIL: " << entry.name << ": " << error.what() << '\n';
+            Logger::Instance().Error(
+                std::string("SELFTEST FAIL: ") + entry.name + ": " + error.what());
+        }
+    }
+    std::cout << (failures == 0 ? "All self-tests passed.\n" : "Self-tests failed.\n");
+    return failures == 0 ? 0 : 1;
+}
+
+}  // namespace edge

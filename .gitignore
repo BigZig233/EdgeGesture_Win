@@ -1,0 +1,33 @@
+# Visual Studio
+.vs/
+*.user
+*.suo
+*.VC.db
+*.VC.opendb
+
+# Build output
+bin/
+obj/
+Debug/
+Release/
+x64/
+x86/
+*.pdb
+*.ilk
+*.iobj
+*.ipdb
+*.obj
+*.lib
+*.exp
+*.tlog
+
+# Local runtime files
+edge-gesture.log
+*.log
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*~

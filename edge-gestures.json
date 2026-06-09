@@ -1,0 +1,40 @@
+{
+  "diagnostics": false,
+  "regions": {
+    "leftEdgeEnabled": true,
+    "rightEdgeEnabled": true,
+    "leftTopCornerEnabled": true,
+    "rightTopCornerEnabled": true,
+    "edgeWidth": 0.10,
+    "topCornerWidth": 0.20,
+    "topCornerHeight": 0.22
+  },
+  "edgeGesture": {
+    "activationDistance": 0.02,
+    "lateralTolerance": 0.04,
+    "deadZone": 0.0005,
+    "brightnessSensitivity": 100.0,
+    "volumeSensitivity": 1.0,
+    "leftDirection": 1,
+    "rightDirection": 1,
+    "brightnessThrottleMs": 50
+  },
+  "doubleTap": {
+    "intervalMs": 350,
+    "maxMove": 0.035
+  },
+  "threeFingerDrag": {
+    "enabled": true,
+    "startThreshold": 0.012,
+    "releaseDelayMs": 40,
+    "inputTimeoutMs": 120,
+    "speed": 1.0,
+    "acceleration": 0.35
+  },
+  "actions": {
+    "leftEdge": "brightness",
+    "rightEdge": "volume",
+    "leftTopCorner": "ctrl-f12",
+    "rightTopCorner": "edge-ctrl-w"
+  }
+}
