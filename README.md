@@ -118,11 +118,17 @@ bin\Release\edge-gestures.json
 | 参数 | 默认值 | 说明 |
 | --- | ---: | --- |
 | `enabled` | `true` | 启用三指拖动 |
-| `startThreshold` | `0.012` | 三指质心移动超过该距离后按下左键 |
-| `releaseDelayMs` | `40` | 手指数短暂变化时的释放延迟 |
-| `inputTimeoutMs` | `120` | 超过该时间未收到触点报告时强制释放 |
+| `startThreshold` | `0.012` | 三指稳定移动超过该距离后按下鼠标按钮 |
+| `stopThreshold` | `0.003` | 用于确认手指仍在有效移动的较短距离阈值 |
+| `releaseDelayMs` | `500` | 手指数短暂变化时的释放延迟，允许抬手换位继续拖动 |
+| `allowReleaseAndRestart` | `true` | 释放延迟内重新放回三指时继续当前拖动 |
+| `contactQuarantineMs` | `40` | 新触点进入移动计算前的观察时间，避免落指跳点 |
+| `inputTimeoutMs` | `800` | 超过该时间未收到触点报告时强制释放 |
 | `speed` | `1.0` | 光标速度倍率 |
 | `acceleration` | `0.35` | 光标加速度强度 |
+| `cursorAveraging` | `1` | 对光标移动做 N 帧累计平均，`1` 表示不额外平滑 |
+| `maxFrameMove` | `0.0` | 单帧最大允许移动距离，`0` 表示不限制 |
+| `button` | `left` | 三指拖动时按住的鼠标按钮，可选 `left`、`right`、`middle` |
 
 ### 动作映射
 
@@ -199,6 +205,7 @@ bin\Release\edge-gestures.json
 - 使用 `WH_MOUSE_LL` 在候选阶段暂时阻止鼠标事件。
 - 候选失败时回放缓存按钮事件，确认后丢弃原生事件。
 - 所有注入事件携带专用 `dwExtraInfo` 标记，避免被自身重复拦截。
+- 三指拖动使用 Contact ID 连续性、新触点观察期、累计移动阈值和延迟释放来减少误触，并允许短暂抬手换位。
 - 亮度按相对步长累计，通过 Windows `WmiMonitorBrightnessMethods::WmiSetBrightness` 写入内置屏幕。
 - 音量通过 `SendInput` 注入 `VK_VOLUME_UP`/`VK_VOLUME_DOWN`，由 Windows 调节并显示原生浮层。
 

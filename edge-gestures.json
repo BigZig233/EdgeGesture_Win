@@ -58,16 +58,28 @@
   "threeFingerDrag": {
     // 是否启用三指拖动。
     "enabled": true,
-    // 三指质心移动超过该距离后按下鼠标左键。
+    // 三指稳定移动超过该距离后按下鼠标按钮。
     "startThreshold": 0.012,
-    // 手指数短暂变化时等待释放的时间，单位毫秒。
-    "releaseDelayMs": 40,
+    // 用于确认手指仍在有效移动的较短距离阈值。
+    "stopThreshold": 0.003,
+    // 手指数短暂变化时等待释放的时间，单位毫秒。较长延迟允许抬手换位后继续拖动。
+    "releaseDelayMs": 500,
+    // 是否允许在释放延迟内重新放回三指继续拖动。
+    "allowReleaseAndRestart": true,
+    // 新触点进入移动计算前的观察时间，避免刚落指时跳点。
+    "contactQuarantineMs": 40,
     // 超过该时间未收到触点报告时强制释放，单位毫秒。
-    "inputTimeoutMs": 120,
+    "inputTimeoutMs": 800,
     // 三指拖动的基础光标速度倍率。
     "speed": 1.0,
     // 根据手指移动速度附加的加速度强度。
-    "acceleration": 0.35
+    "acceleration": 0.35,
+    // 对光标移动做 N 帧累计平均。1 表示不额外平滑。
+    "cursorAveraging": 1,
+    // 单帧最大允许移动距离，0 表示不限制。
+    "maxFrameMove": 0.0,
+    // 三指拖动时按住的鼠标按钮：left、right、middle。
+    "button": "left"
   },
 
   // 手势区域到动作的映射。可选值见 README 的“动作映射”章节。
