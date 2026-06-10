@@ -256,15 +256,106 @@ void TestThreeFingerDrag() {
         {3, 0.50, 0.30, true},
     }));
     engine.OnFrame(Frame(20, {
+        {1, 0.305, 0.302, true},
+        {2, 0.405, 0.302, true},
+        {3, 0.505, 0.302, true},
+    }));
+    Require(sink.Count("drag-begin") == 0, "three-finger drag ignored quarantine");
+    engine.OnFrame(Frame(60, {
         {1, 0.34, 0.32, true},
         {2, 0.44, 0.32, true},
         {3, 0.54, 0.32, true},
     }));
-    engine.OnFrame(Frame(30, {}));
+    engine.OnFrame(Frame(70, {}));
     Require(sink.Count("drag-begin") == 1, "three-finger drag did not begin");
     Require(sink.Count("drag-move") == 1, "three-finger drag did not move");
     Require(sink.dragX > 0 && sink.dragY > 0, "three-finger drag moved in the wrong direction");
     Require(sink.Count("drag-end") == 1, "three-finger drag did not release");
+}
+
+void TestThreeFingerDragReleaseDelay() {
+    FakeSink sink;
+    Config config;
+    config.threeFingerDrag.contactQuarantineMs = 0;
+    config.threeFingerDrag.releaseDelayMs = 500;
+    GestureEngine engine(config, sink);
+    engine.OnFrame(Frame(0, {
+        {1, 0.30, 0.30, true},
+        {2, 0.40, 0.30, true},
+        {3, 0.50, 0.30, true},
+    }));
+    engine.OnFrame(Frame(20, {
+        {1, 0.34, 0.32, true},
+        {2, 0.44, 0.32, true},
+        {3, 0.54, 0.32, true},
+    }));
+    Require(sink.Count("drag-begin") == 1, "three-finger drag did not begin before release test");
+    engine.OnFrame(Frame(40, {
+        {1, 0.35, 0.32, true},
+        {2, 0.45, 0.32, true},
+    }));
+    Require(sink.Count("drag-end") == 0, "three-finger drag released before delay");
+    engine.Tick(539);
+    Require(sink.Count("drag-end") == 0, "three-finger drag released early on tick");
+    engine.Tick(540);
+    Require(sink.Count("drag-end") == 1, "three-finger drag did not release after delay");
+}
+
+void TestThreeFingerDragRestartWithinDelay() {
+    FakeSink sink;
+    Config config;
+    config.threeFingerDrag.contactQuarantineMs = 0;
+    config.threeFingerDrag.releaseDelayMs = 500;
+    GestureEngine engine(config, sink);
+    engine.OnFrame(Frame(0, {
+        {1, 0.30, 0.30, true},
+        {2, 0.40, 0.30, true},
+        {3, 0.50, 0.30, true},
+    }));
+    engine.OnFrame(Frame(20, {
+        {1, 0.34, 0.32, true},
+        {2, 0.44, 0.32, true},
+        {3, 0.54, 0.32, true},
+    }));
+    engine.OnFrame(Frame(40, {
+        {1, 0.35, 0.32, true},
+        {2, 0.45, 0.32, true},
+    }));
+    engine.OnFrame(Frame(100, {
+        {4, 0.36, 0.33, true},
+        {5, 0.46, 0.33, true},
+        {6, 0.56, 0.33, true},
+    }));
+    engine.OnFrame(Frame(130, {
+        {4, 0.38, 0.34, true},
+        {5, 0.48, 0.34, true},
+        {6, 0.58, 0.34, true},
+    }));
+    Require(sink.Count("drag-begin") == 1, "restart should not press the button again");
+    Require(sink.Count("drag-end") == 0, "restart within delay released the drag");
+    Require(sink.Count("drag-move") >= 2, "restart within delay did not resume movement");
+}
+
+void TestThreeFingerDragInputTimeout() {
+    FakeSink sink;
+    Config config;
+    config.threeFingerDrag.contactQuarantineMs = 0;
+    config.threeFingerDrag.inputTimeoutMs = 120;
+    GestureEngine engine(config, sink);
+    engine.OnFrame(Frame(0, {
+        {1, 0.30, 0.30, true},
+        {2, 0.40, 0.30, true},
+        {3, 0.50, 0.30, true},
+    }));
+    engine.OnFrame(Frame(20, {
+        {1, 0.34, 0.32, true},
+        {2, 0.44, 0.32, true},
+        {3, 0.54, 0.32, true},
+    }));
+    engine.Tick(139);
+    Require(sink.Count("drag-end") == 0, "three-finger drag timed out too early");
+    engine.Tick(140);
+    Require(sink.Count("drag-end") == 1, "three-finger drag input timeout did not release");
 }
 
 }  // namespace
@@ -287,6 +378,9 @@ int RunSelfTests() {
         {"corner movement discard", TestCornerMovementIsDiscarded},
         {"expanded corner region", TestExpandedCornerRegion},
         {"three-finger drag", TestThreeFingerDrag},
+        {"three-finger drag release delay", TestThreeFingerDragReleaseDelay},
+        {"three-finger drag restart", TestThreeFingerDragRestartWithinDelay},
+        {"three-finger drag input timeout", TestThreeFingerDragInputTimeout},
     };
 
     int failures = 0;
