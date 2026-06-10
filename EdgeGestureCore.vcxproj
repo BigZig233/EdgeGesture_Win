@@ -66,6 +66,7 @@
     <ClCompile Include="src\main.cpp" />
     <ClCompile Include="src\MouseSuppressor.cpp" />
     <ClCompile Include="src\SelfTests.cpp" />
+    <ClCompile Include="src\ThreeFingerDrag.cpp" />
     <ClCompile Include="src\TouchTypes.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -79,6 +80,7 @@
     <ClInclude Include="src\Logger.h" />
     <ClInclude Include="src\MouseSuppressor.h" />
     <ClInclude Include="src\SelfTests.h" />
+    <ClInclude Include="src\ThreeFingerDrag.h" />
     <ClInclude Include="src\TouchTypes.h" />
   </ItemGroup>
   <ItemGroup>

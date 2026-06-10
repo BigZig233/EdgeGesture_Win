@@ -9,11 +9,14 @@
 namespace edge {
 
 GestureEngine::GestureEngine(Config config, IGestureSink& sink)
-    : config_(std::move(config)), sink_(sink) {}
+    : config_(std::move(config)),
+      sink_(sink),
+      threeFingerDrag_(config_.threeFingerDrag) {}
 
 void GestureEngine::SetConfig(const Config& config) {
     Reset();
     config_ = config;
+    threeFingerDrag_.SetConfig(config_.threeFingerDrag);
 }
 
 Region GestureEngine::Classify(const TouchContact& contact) const {
@@ -70,29 +73,21 @@ void GestureEngine::OnFrame(const TouchFrame& frame) {
     Logger::Instance().Diagnostic(diagnostic.str());
 
     if (frame.contacts.empty()) {
-        if (mode_ == Mode::ThreeCandidate || mode_ == Mode::ThreeDragging) {
-            StopThree(mode_ == Mode::ThreeCandidate);
+        if (threeFingerDrag_.Active()) {
+            ApplyThreeEvent(threeFingerDrag_.OnFrame(frame));
         } else {
             FinishSingle(frame.timestampMs);
         }
         sequenceActive_ = false;
         sequenceRegion_ = Region::Other;
-        threeBlockedUntilRelease_ = false;
         activeDevice_ = 0;
         return;
     }
 
-    if (frame.contacts.size() == 3 && config_.threeFingerDrag.enabled) {
-        if (mode_ == Mode::ThreeDragging && threeMissing_) {
-            threeMissing_ = false;
-            threeReleaseDeadlineMs_ = 0;
-            threeIds_ = ContactIds(frame.contacts);
-            threeLast_ = Centroid(frame.contacts);
-            threeLastFrameMs_ = frame.timestampMs;
-            return;
-        }
-        if (mode_ != Mode::ThreeCandidate && mode_ != Mode::ThreeDragging) {
-            if (threeBlockedUntilRelease_) return;
+    if (threeFingerDrag_.Active() ||
+        (frame.contacts.size() == 3 && config_.threeFingerDrag.enabled)) {
+        if (!threeFingerDrag_.Active()) {
+            if (threeFingerDrag_.BlockedUntilRelease()) return;
             if (mode_ == Mode::EdgeCandidate) {
                 sink_.CancelSuppression();
             } else if (mode_ == Mode::CornerCandidate) {
@@ -102,16 +97,9 @@ void GestureEngine::OnFrame(const TouchFrame& frame) {
                 sink_.EndSuppression();
             }
             mode_ = Mode::Idle;
-            StartThree(frame);
-        } else {
-            ContinueThree(frame);
         }
+        ApplyThreeEvent(threeFingerDrag_.OnFrame(frame));
         sequenceActive_ = true;
-        return;
-    }
-
-    if (mode_ == Mode::ThreeCandidate || mode_ == Mode::ThreeDragging) {
-        HandleThreeMissing(frame.contacts.size(), frame.timestampMs);
         return;
     }
 
@@ -286,107 +274,9 @@ void GestureEngine::FinishSingle(std::uint64_t nowMs) {
     activeAction_ = ActionType::None;
 }
 
-void GestureEngine::StartThree(const TouchFrame& frame) {
-    lastTap_.valid = false;
-    mode_ = Mode::ThreeCandidate;
-    sequenceRegion_ = Region::Other;
-    threeIds_ = ContactIds(frame.contacts);
-    threeStart_ = Centroid(frame.contacts);
-    threeLast_ = threeStart_;
-    threeLastFrameMs_ = frame.timestampMs;
-    threeReleaseDeadlineMs_ = 0;
-    threeMissing_ = false;
-    sink_.BeginSuppression();
-    Logger::Instance().Diagnostic("three-finger candidate");
-}
-
-void GestureEngine::ContinueThree(const TouchFrame& frame) {
-    const auto ids = ContactIds(frame.contacts);
-    const Point centroid = Centroid(frame.contacts);
-    if (ids != threeIds_) {
-        if (mode_ == Mode::ThreeDragging) {
-            HandleThreeMissing(frame.contacts.size(), frame.timestampMs);
-            return;
-        }
-        threeIds_ = ids;
-        threeStart_ = centroid;
-        threeLast_ = centroid;
-        threeLastFrameMs_ = frame.timestampMs;
-        return;
-    }
-
-    const std::uint64_t elapsedMs =
-        frame.timestampMs > threeLastFrameMs_ ? frame.timestampMs - threeLastFrameMs_ : 1;
-    const Point delta{centroid.x - threeLast_.x, centroid.y - threeLast_.y};
-    if (mode_ == Mode::ThreeCandidate &&
-        Distance(threeStart_, centroid) >= config_.threeFingerDrag.startThreshold) {
-        mode_ = Mode::ThreeDragging;
-        sink_.ConfirmSuppression();
-        sink_.BeginDrag();
-        const double speedPerMs = Distance(threeLast_, centroid) / elapsedMs;
-        const double acceleration =
-            1.0 + config_.threeFingerDrag.acceleration * std::min(2.0, speedPerMs / 0.001);
-        sink_.MoveDrag(
-            (centroid.x - threeStart_.x) * config_.threeFingerDrag.speed * acceleration,
-            (centroid.y - threeStart_.y) * config_.threeFingerDrag.speed * acceleration);
-        Logger::Instance().Diagnostic("three-finger drag confirmed");
-    } else if (mode_ == Mode::ThreeDragging) {
-        const double speedPerMs = Distance(threeLast_, centroid) / elapsedMs;
-        const double acceleration =
-            1.0 + config_.threeFingerDrag.acceleration * std::min(2.0, speedPerMs / 0.001);
-        sink_.MoveDrag(
-            delta.x * config_.threeFingerDrag.speed * acceleration,
-            delta.y * config_.threeFingerDrag.speed * acceleration);
-    }
-    threeLast_ = centroid;
-    threeLastFrameMs_ = frame.timestampMs;
-}
-
-void GestureEngine::HandleThreeMissing(
-    std::size_t contactCount,
-    std::uint64_t nowMs) {
-    if (mode_ == Mode::ThreeCandidate) {
-        sink_.CancelSuppression();
-        mode_ = Mode::Idle;
-        threeBlockedUntilRelease_ = true;
-        return;
-    }
-    if (mode_ != Mode::ThreeDragging) return;
-    if (contactCount == 0 || config_.threeFingerDrag.releaseDelayMs == 0) {
-        StopThree(false);
-        return;
-    }
-    if (!threeMissing_) {
-        threeMissing_ = true;
-        threeReleaseDeadlineMs_ = nowMs + config_.threeFingerDrag.releaseDelayMs;
-    }
-}
-
-void GestureEngine::StopThree(bool cancelCandidate) {
-    if (mode_ == Mode::ThreeDragging) {
-        sink_.EndDrag();
-        sink_.EndSuppression();
-    } else if (mode_ == Mode::ThreeCandidate) {
-        if (cancelCandidate) sink_.CancelSuppression();
-        else sink_.EndSuppression();
-    }
-    mode_ = Mode::Idle;
-    threeMissing_ = false;
-    threeReleaseDeadlineMs_ = 0;
-}
-
 void GestureEngine::Tick(std::uint64_t nowMs) {
     ExpireLastTap(nowMs);
-    if (mode_ != Mode::ThreeCandidate && mode_ != Mode::ThreeDragging) return;
-    if (threeMissing_ && nowMs >= threeReleaseDeadlineMs_) {
-        StopThree(false);
-        return;
-    }
-    if (nowMs > threeLastFrameMs_ &&
-        nowMs - threeLastFrameMs_ >= config_.threeFingerDrag.inputTimeoutMs) {
-        StopThree(mode_ == Mode::ThreeCandidate);
-        threeBlockedUntilRelease_ = true;
-    }
+    ApplyThreeEvent(threeFingerDrag_.Tick(nowMs));
 }
 
 void GestureEngine::Reset() {
@@ -397,44 +287,42 @@ void GestureEngine::Reset() {
         sink_.CancelSuppression();
     } else if (mode_ == Mode::CornerCandidate) {
         sink_.DiscardSuppression();
-    } else if (mode_ == Mode::ThreeDragging) {
-        sink_.EndDrag();
-        sink_.EndSuppression();
-    } else if (mode_ == Mode::ThreeCandidate) {
-        sink_.CancelSuppression();
     }
+    ApplyThreeEvent(threeFingerDrag_.Reset());
     mode_ = Mode::Idle;
     sequenceRegion_ = Region::Other;
     sequenceActive_ = false;
-    threeBlockedUntilRelease_ = false;
     activeDevice_ = 0;
     activeAction_ = ActionType::None;
-    threeMissing_ = false;
-    threeReleaseDeadlineMs_ = 0;
 }
 
-GestureEngine::Point GestureEngine::Centroid(
-    const std::vector<TouchContact>& contacts) const {
-    Point result;
-    for (const auto& contact : contacts) {
-        result.x += contact.x;
-        result.y += contact.y;
+void GestureEngine::ApplyThreeEvent(const ThreeFingerDrag::Event& event) {
+    switch (event.type) {
+        case ThreeFingerDrag::EventType::None:
+            break;
+        case ThreeFingerDrag::EventType::CandidateStarted:
+            lastTap_.valid = false;
+            sequenceRegion_ = Region::Other;
+            sink_.BeginSuppression();
+            break;
+        case ThreeFingerDrag::EventType::CandidateCancelled:
+            sink_.CancelSuppression();
+            break;
+        case ThreeFingerDrag::EventType::DragStarted:
+            sink_.ConfirmSuppression();
+            sink_.BeginDrag();
+            if (event.dx != 0.0 || event.dy != 0.0) {
+                sink_.MoveDrag(event.dx, event.dy);
+            }
+            break;
+        case ThreeFingerDrag::EventType::DragMoved:
+            sink_.MoveDrag(event.dx, event.dy);
+            break;
+        case ThreeFingerDrag::EventType::DragEnded:
+            sink_.EndDrag();
+            sink_.EndSuppression();
+            break;
     }
-    if (!contacts.empty()) {
-        result.x /= contacts.size();
-        result.y /= contacts.size();
-    }
-    return result;
-}
-
-std::array<std::uint32_t, 3> GestureEngine::ContactIds(
-    const std::vector<TouchContact>& contacts) const {
-    std::array<std::uint32_t, 3> ids{};
-    for (std::size_t index = 0; index < ids.size() && index < contacts.size(); ++index) {
-        ids[index] = contacts[index].id;
-    }
-    std::sort(ids.begin(), ids.end());
-    return ids;
 }
 
 double GestureEngine::Distance(Point first, Point second) {

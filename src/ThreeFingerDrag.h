@@ -80,7 +80,6 @@ private:
 
     void ResetCandidate(const TouchFrame& frame);
     void UpdateTrust(const std::vector<TouchContact>& contacts, std::uint64_t nowMs);
-    bool SameIds(const std::vector<TouchContact>& contacts) const;
     bool HasTrustedContacts() const;
     double LongestTrustedDistance(const std::vector<TouchContact>& contacts) const;
     Point Centroid(const std::vector<TouchContact>& contacts) const;

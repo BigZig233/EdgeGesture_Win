@@ -173,7 +173,7 @@ ThreeFingerDrag::Event ThreeFingerDrag::HandleMissing(
     std::size_t contactCount,
     std::uint64_t nowMs) {
     if (mode_ == Mode::Candidate) {
-        return Stop(true, true);
+        return Stop(true, contactCount != 0);
     }
     if (mode_ != Mode::Dragging) return {EventType::None};
     if (contactCount == 0 || config_.releaseDelayMs == 0 || !config_.allowReleaseAndRestart) {
@@ -287,10 +287,6 @@ void ThreeFingerDrag::UpdateTrust(
             it->trusted = true;
         }
     }
-}
-
-bool ThreeFingerDrag::SameIds(const std::vector<TouchContact>& contacts) const {
-    return ContactIds(contacts) == ids_;
 }
 
 bool ThreeFingerDrag::HasTrustedContacts() const {
