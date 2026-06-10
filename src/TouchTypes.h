@@ -35,7 +35,14 @@ enum class ActionType {
     EdgeCtrlW,
 };
 
+enum class MouseButton {
+    Left,
+    Right,
+    Middle,
+};
+
 const char* ToString(Region region);
 const char* ToString(ActionType action);
+const char* ToString(MouseButton button);
 
 }  // namespace edge

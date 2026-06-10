@@ -203,7 +203,27 @@ void TestCornerTripleTapTriggersOnSecondTap() {
     engine.OnFrame(Frame(340, {}));
     Require(
         sink.Count("trigger:edge-ctrl-w") == 1,
-        "third tap incorrectly triggered another corner action");
+        "third tap should start a new double-tap sequence");
+}
+
+void TestCornerExpiredTapDoesNotRequireTripleTap() {
+    FakeSink sink;
+    Config config;
+    config.doubleTap.intervalMs = 600;
+    GestureEngine engine(config, sink);
+    engine.OnFrame(Frame(0, {{1, 0.02, 0.02, true}}));
+    engine.OnFrame(Frame(40, {}));
+    engine.Tick(700);
+    engine.OnFrame(Frame(800, {{2, 0.02, 0.02, true}}));
+    engine.OnFrame(Frame(840, {}));
+    Require(
+        sink.Count("trigger:ctrl-f12") == 0,
+        "expired first tap incorrectly triggered an action");
+    engine.OnFrame(Frame(980, {{3, 0.02, 0.02, true}}));
+    engine.OnFrame(Frame(1020, {}));
+    Require(
+        sink.Count("trigger:ctrl-f12") == 1,
+        "standard double tap after timeout did not trigger on the second tap");
 }
 
 void TestCornerMovementIsDiscarded() {
@@ -263,6 +283,7 @@ int RunSelfTests() {
         {"corner double tap", TestCornerDoubleTap},
         {"corner single tap discard", TestCornerSingleTapIsDiscarded},
         {"corner triple tap timing", TestCornerTripleTapTriggersOnSecondTap},
+        {"corner expired tap timing", TestCornerExpiredTapDoesNotRequireTripleTap},
         {"corner movement discard", TestCornerMovementIsDiscarded},
         {"expanded corner region", TestExpandedCornerRegion},
         {"three-finger drag", TestThreeFingerDrag},

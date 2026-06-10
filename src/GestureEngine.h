@@ -1,9 +1,9 @@
 #pragma once
 
 #include "Config.h"
+#include "ThreeFingerDrag.h"
 #include "TouchTypes.h"
 
-#include <array>
 #include <cstdint>
 #include <optional>
 #include <vector>
@@ -47,8 +47,6 @@ private:
         EdgeCandidate,
         EdgeActive,
         CornerCandidate,
-        ThreeCandidate,
-        ThreeDragging,
     };
 
     struct Point {
@@ -64,23 +62,19 @@ private:
 
     Region Classify(const TouchContact& contact) const;
     ActionType ActionFor(Region region) const;
+    void ExpireLastTap(std::uint64_t nowMs);
     void StartSingle(const TouchContact& contact, std::uint64_t nowMs);
     void ContinueSingle(const TouchContact& contact, std::uint64_t nowMs);
     void FinishSingle(std::uint64_t nowMs);
-    void StartThree(const TouchFrame& frame);
-    void ContinueThree(const TouchFrame& frame);
-    void HandleThreeMissing(std::size_t contactCount, std::uint64_t nowMs);
-    void StopThree(bool cancelCandidate);
-    Point Centroid(const std::vector<TouchContact>& contacts) const;
-    std::array<std::uint32_t, 3> ContactIds(const std::vector<TouchContact>& contacts) const;
+    void ApplyThreeEvent(const ThreeFingerDrag::Event& event);
     static double Distance(Point first, Point second);
 
     Config config_;
     IGestureSink& sink_;
+    ThreeFingerDrag threeFingerDrag_;
     Mode mode_ = Mode::Idle;
     Region sequenceRegion_ = Region::Other;
     bool sequenceActive_ = false;
-    bool threeBlockedUntilRelease_ = false;
     std::uintptr_t activeDevice_ = 0;
 
     std::uint32_t trackedContactId_ = 0;
@@ -89,13 +83,6 @@ private:
     std::uint64_t touchStartMs_ = 0;
     ActionType activeAction_ = ActionType::None;
     LastTap lastTap_;
-
-    std::array<std::uint32_t, 3> threeIds_{};
-    Point threeStart_;
-    Point threeLast_;
-    std::uint64_t threeLastFrameMs_ = 0;
-    std::uint64_t threeReleaseDeadlineMs_ = 0;
-    bool threeMissing_ = false;
 };
 
 }  // namespace edge

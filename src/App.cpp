@@ -93,10 +93,6 @@ bool Application::Initialize() {
 
     try {
         config_ = LoadConfig(configPath_);
-        if (std::filesystem::exists(configPath_)) {
-            configWriteTime_ = std::filesystem::last_write_time(configPath_);
-            configTimestampValid_ = true;
-        }
     } catch (const std::exception& error) {
         MessageBoxA(
             nullptr,
@@ -186,28 +182,6 @@ void Application::EmergencyRelease() {
     if (actions_) actions_->EmergencyRelease();
 }
 
-void Application::ReloadConfigIfChanged() {
-    std::error_code error;
-    if (!std::filesystem::exists(configPath_, error)) return;
-    const auto writeTime = std::filesystem::last_write_time(configPath_, error);
-    if (error) return;
-    if (configTimestampValid_ && writeTime == configWriteTime_) return;
-
-    try {
-        Config updated = LoadConfig(configPath_);
-        if (gestures_) gestures_->SetConfig(updated);
-        if (actions_) actions_->SetConfig(updated);
-        config_ = updated;
-        configWriteTime_ = writeTime;
-        configTimestampValid_ = true;
-        Logger::Instance().SetDiagnostic(config_.diagnostics || forceDiagnostic_);
-        Logger::Instance().Info("configuration reloaded");
-    } catch (const std::exception& exception) {
-        Logger::Instance().Error(
-            std::string("configuration reload failed: ") + exception.what());
-    }
-}
-
 void Application::WarnAboutThreeFingerShellGesture() {
     if (!config_.threeFingerDrag.enabled) return;
 
@@ -263,10 +237,6 @@ LRESULT Application::WindowProc(
                 suppressor_.Tick(nowMs);
                 if (exitAfterMs_ > 0 && nowMs - startedAtMs_ >= exitAfterMs_) {
                     PostMessageW(window, WM_CLOSE, 0, 0);
-                }
-                if (++timerTicks_ >= 100) {
-                    timerTicks_ = 0;
-                    ReloadConfigIfChanged();
                 }
             }
             return 0;

@@ -45,6 +45,14 @@ ActionType GestureEngine::ActionFor(Region region) const {
     }
 }
 
+void GestureEngine::ExpireLastTap(std::uint64_t nowMs) {
+    if (!lastTap_.valid) return;
+    if (nowMs < lastTap_.timestampMs ||
+        nowMs - lastTap_.timestampMs > config_.doubleTap.intervalMs) {
+        lastTap_.valid = false;
+    }
+}
+
 void GestureEngine::OnFrame(const TouchFrame& frame) {
     if (activeDevice_ != 0 && activeDevice_ != frame.deviceId) {
         Reset();
@@ -138,6 +146,7 @@ void GestureEngine::OnFrame(const TouchFrame& frame) {
 }
 
 void GestureEngine::StartSingle(const TouchContact& contact, std::uint64_t nowMs) {
+    ExpireLastTap(nowMs);
     sequenceRegion_ = Classify(contact);
     if (lastTap_.valid && lastTap_.region != sequenceRegion_) {
         lastTap_.valid = false;
@@ -248,12 +257,12 @@ void GestureEngine::FinishSingle(std::uint64_t nowMs) {
         const bool isTap =
             Distance(startPoint_, lastPoint_) / std::sqrt(2.0) <= config_.doubleTap.maxMove;
         const std::uint64_t tapInterval =
-            lastTap_.valid && nowMs >= lastTap_.timestampMs
-                ? nowMs - lastTap_.timestampMs
+            lastTap_.valid && touchStartMs_ >= lastTap_.timestampMs
+                ? touchStartMs_ - lastTap_.timestampMs
                 : 0;
         const bool isDoubleTap =
             isTap && lastTap_.valid && lastTap_.region == sequenceRegion_ &&
-            nowMs >= lastTap_.timestampMs &&
+            touchStartMs_ >= lastTap_.timestampMs &&
             tapInterval <= config_.doubleTap.intervalMs;
         Logger::Instance().Diagnostic(
             std::string("corner tap region=") + ToString(sequenceRegion_) +
@@ -367,6 +376,7 @@ void GestureEngine::StopThree(bool cancelCandidate) {
 }
 
 void GestureEngine::Tick(std::uint64_t nowMs) {
+    ExpireLastTap(nowMs);
     if (mode_ != Mode::ThreeCandidate && mode_ != Mode::ThreeDragging) return;
     if (threeMissing_ && nowMs >= threeReleaseDeadlineMs_) {
         StopThree(false);

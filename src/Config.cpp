@@ -78,6 +78,13 @@ ActionType ParseAction(const std::string& value) {
     throw std::runtime_error("unknown action: " + value);
 }
 
+MouseButton ParseMouseButton(const std::string& value) {
+    if (value == "left") return MouseButton::Left;
+    if (value == "right") return MouseButton::Right;
+    if (value == "middle") return MouseButton::Middle;
+    throw std::runtime_error("unknown mouse button: " + value);
+}
+
 Config LoadConfig(const std::filesystem::path& path) {
     Config config;
     if (!std::filesystem::exists(path)) return config;
@@ -162,14 +169,26 @@ Config LoadConfig(const std::filesystem::path& path) {
             ReadBool(*drag, "enabled", config.threeFingerDrag.enabled);
         config.threeFingerDrag.startThreshold =
             ReadNumber(*drag, "startThreshold", config.threeFingerDrag.startThreshold, 0.001, 0.20);
+        config.threeFingerDrag.stopThreshold =
+            ReadNumber(*drag, "stopThreshold", config.threeFingerDrag.stopThreshold, 0.0001, 0.20);
         config.threeFingerDrag.releaseDelayMs =
-            ReadMilliseconds(*drag, "releaseDelayMs", config.threeFingerDrag.releaseDelayMs, 0, 500);
+            ReadMilliseconds(*drag, "releaseDelayMs", config.threeFingerDrag.releaseDelayMs, 0, 2000);
+        config.threeFingerDrag.allowReleaseAndRestart =
+            ReadBool(*drag, "allowReleaseAndRestart", config.threeFingerDrag.allowReleaseAndRestart);
+        config.threeFingerDrag.contactQuarantineMs =
+            ReadMilliseconds(*drag, "contactQuarantineMs", config.threeFingerDrag.contactQuarantineMs, 0, 200);
         config.threeFingerDrag.inputTimeoutMs =
             ReadMilliseconds(*drag, "inputTimeoutMs", config.threeFingerDrag.inputTimeoutMs, 20, 2000);
         config.threeFingerDrag.speed =
             ReadNumber(*drag, "speed", config.threeFingerDrag.speed, 0.1, 5.0);
         config.threeFingerDrag.acceleration =
             ReadNumber(*drag, "acceleration", config.threeFingerDrag.acceleration, 0.0, 3.0);
+        config.threeFingerDrag.cursorAveraging =
+            ReadMilliseconds(*drag, "cursorAveraging", config.threeFingerDrag.cursorAveraging, 1, 16);
+        config.threeFingerDrag.maxFrameMove =
+            ReadNumber(*drag, "maxFrameMove", config.threeFingerDrag.maxFrameMove, 0.0, 0.50);
+        config.threeFingerDrag.button =
+            ParseMouseButton(ReadString(*drag, "button", ToString(config.threeFingerDrag.button)));
     }
 
     if (const Object* actions = ChildObject(object, "actions")) {

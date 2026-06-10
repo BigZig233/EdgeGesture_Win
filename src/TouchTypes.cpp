@@ -22,4 +22,13 @@ const char* ToString(ActionType action) {
     }
 }
 
+const char* ToString(MouseButton button) {
+    switch (button) {
+        case MouseButton::Left: return "left";
+        case MouseButton::Right: return "right";
+        case MouseButton::Middle: return "middle";
+    }
+    return "unknown";
+}
+
 }  // namespace edge

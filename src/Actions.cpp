@@ -512,7 +512,19 @@ void ActionDispatcher::TriggerAction(ActionType action) {
 }
 
 void ActionDispatcher::BeginDrag() {
-    if (!dragButtonDown_ && SendMouse(MOUSEEVENTF_LEFTDOWN)) {
+    DWORD downFlag = MOUSEEVENTF_LEFTDOWN;
+    switch (config_.threeFingerDrag.button) {
+        case MouseButton::Left:
+            downFlag = MOUSEEVENTF_LEFTDOWN;
+            break;
+        case MouseButton::Right:
+            downFlag = MOUSEEVENTF_RIGHTDOWN;
+            break;
+        case MouseButton::Middle:
+            downFlag = MOUSEEVENTF_MIDDLEDOWN;
+            break;
+    }
+    if (!dragButtonDown_ && SendMouse(downFlag)) {
         dragButtonDown_ = true;
     }
 }
@@ -531,7 +543,19 @@ void ActionDispatcher::MoveDrag(double normalizedDx, double normalizedDy) {
 
 void ActionDispatcher::EndDrag() {
     if (dragButtonDown_) {
-        SendMouse(MOUSEEVENTF_LEFTUP);
+        DWORD upFlag = MOUSEEVENTF_LEFTUP;
+        switch (config_.threeFingerDrag.button) {
+            case MouseButton::Left:
+                upFlag = MOUSEEVENTF_LEFTUP;
+                break;
+            case MouseButton::Right:
+                upFlag = MOUSEEVENTF_RIGHTUP;
+                break;
+            case MouseButton::Middle:
+                upFlag = MOUSEEVENTF_MIDDLEUP;
+                break;
+        }
+        SendMouse(upFlag);
         dragButtonDown_ = false;
     }
     mouseRemainderX_ = 0.0;

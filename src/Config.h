@@ -39,10 +39,16 @@ struct DoubleTapConfig {
 struct ThreeFingerDragConfig {
     bool enabled = true;
     double startThreshold = 0.012;
-    std::uint32_t releaseDelayMs = 40;
-    std::uint32_t inputTimeoutMs = 120;
+    double stopThreshold = 0.003;
+    std::uint32_t releaseDelayMs = 500;
+    bool allowReleaseAndRestart = true;
+    std::uint32_t contactQuarantineMs = 40;
+    std::uint32_t inputTimeoutMs = 800;
     double speed = 1.0;
     double acceleration = 0.35;
+    std::uint32_t cursorAveraging = 1;
+    double maxFrameMove = 0.0;
+    MouseButton button = MouseButton::Left;
 };
 
 struct ActionMapConfig {
@@ -63,5 +69,6 @@ struct Config {
 
 Config LoadConfig(const std::filesystem::path& path);
 ActionType ParseAction(const std::string& value);
+MouseButton ParseMouseButton(const std::string& value);
 
 }  // namespace edge
